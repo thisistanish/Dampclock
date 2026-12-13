@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DampClock - Awaab's Law deadline tracker</title>
+<meta name="description" content="A private, offline tracker that turns Awaab's Law into deadlines tenants can enforce. No account, no server, no tracking.">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1b1f24;--muted:#5b6672;--line:#d9dee4;--brand:#0b5cad;--brand-t:#fff;
+--ok:#1a7f45;--okbg:#e3f4ea;--warn:#8a5a00;--warnbg:#fff1cf;--bad:#b3261e;--badbg:#fde4e2;--info:#41505f;--infobg:#e8edf2}
+@media (prefers-color-scheme:dark){:root{--bg:#12161b;--card:#1b2128;--text:#e8ecf0;--muted:#9aa6b2;--line:#303942;--brand:#5aa7f0;--brand-t:#0b1520;
+--ok:#6fd49a;--okbg:#17321f;--warn:#f1c35b;--warnbg:#3a2e0e;--bad:#ff8f87;--badbg:#3d1a18;--info:#b4c0cc;--infobg:#26303a}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+header.top{background:var(--card);border-bottom:1px solid var(--line)}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+h1{margin:0;font-size:1.5rem}h2{font-size:1.2rem;margin:0 0 8px}h3{font-size:1rem;margin:0 0 6px}
+.tag{color:var(--muted);margin:2px 0 0}
+.privacy{background:var(--infobg);color:var(--info);border-radius:8px;padding:10px 12px;font-size:.9rem;margin:12px 0}
+button,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
+button.primary{background:var(--brand);color:var(--brand-t);border-color:var(--brand);font-weight:600}
+button.danger{color:var(--bad)}button.small{padding:4px 10px;min-height:32px;font-size:.85rem}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--brand);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.grow{flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+.case{cursor:pointer}.case:hover{border-color:var(--brand)}
+label{display:block;font-weight:600;font-size:.9rem;margin:10px 0 4px}
+input,select,textarea{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+textarea{min-height:90px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.8rem;font-weight:700}
+.s-onTrack,.s-waiting{background:var(--infobg);color:var(--info)}.s-dueSoon{background:var(--warnbg);color:var(--warn)}
+.s-overdue{background:var(--badbg);color:var(--bad)}.s-met,.s-complete,.s-exempt{background:var(--okbg);color:var(--ok)}.s-metLate{background:var(--warnbg);color:var(--warn)}
+.dl{border-left:6px solid var(--line);padding:8px 12px;margin:10px 0;background:var(--bg);border-radius:6px}
+.dl.s-overdue{border-color:var(--bad)}.dl.s-dueSoon,.dl.s-metLate{border-color:var(--warn)}.dl.s-met,.dl.s-exempt{border-color:var(--ok)}
+.dl .cd{font-weight:700;font-variant-numeric:tabular-nums}.muted{color:var(--muted);font-size:.9rem}
+.warn{background:var(--warnbg);color:var(--warn);padding:8px 12px;border-radius:8px;margin:8px 0;font-size:.9rem}
+.log li{padding:6px 0;border-bottom:1px solid var(--line);list-style:none}.log{padding:0;margin:0}
+pre.letter{white-space:pre-wrap;font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px}
+footer{color:var(--muted);font-size:.85rem;padding:16px 0 40px}
+#printArea{display:none}
+@media print{body>*:not(#printArea){display:none!important}#printArea{display:block;color:#000;background:#fff;font-size:11pt}
+#printArea table{width:100%;border-collapse:collapse}#printArea td,#printArea th{border:1px solid #888;padding:4px 6px;text-align:left;vertical-align:top}
+#printArea pre{white-space:pre-wrap;font:inherit}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="row"><div class="grow"><h1>DampClock</h1><p class="tag">Awaab's Law deadlines you can actually enforce.</p></div>
+  <div class="row"><button data-a="export">Export backup</button><button data-a="import">Import backup</button><input type="file" id="file" accept="application/json" hidden></div></div>
+</div></header>
+<main class="wrap" id="app"></main>
+<div class="wrap"><footer>
+  <p>Private by design: no server, no account, no tracking, no network requests. Everything stays in this browser (localStorage). Clearing your browser data deletes it, so export a backup.</p>
+  <p>Not legal advice. Timescales come from GOV.UK guidance for social landlords and may change. Applies to social housing in England only. Help: <strong>Shelter</strong>, <strong>Citizens Advice</strong>, the <strong>Housing Ombudsman</strong>.</p>
+</footer></div>
+<div id="printArea"></div>
+<script src="deadlines.js"></script>
+<script>
+(function(){
+'use strict';
+const D = window.Deadlines, KEY = 'dampclock.v1';
+let state = { cases: [] }, view = { name: 'list', id: null }, letter = null, mem = false;
+
+function load(){ try { const r = localStorage.getItem(KEY); if (r) state = JSON.parse(r); if(!state.cases) state={cases:[]}; } catch(e){ mem = true; } }
+function save(){ if (mem) return; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){ mem = true; render(); } }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function nowLocal(){ const d = new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,16); }
+function getCase(id){ return state.cases.find(c => c.id === id); }
+const LABEL = { onTrack:'On track', dueSoon:'Due soon', overdue:'Overdue', met:'Met', metLate:'Met late', waiting:'Waiting', exempt:'Not required', complete:'All met' };
+const badge = s => '<span class="badge s-' + s + '">' + LABEL[s] + '</span>';
+
+function cdText(dl){ return D.formatRemaining(dl.dueMs - Date.now()); }
+function dlHtml(dl, interactive){
+  let right = '';
+  if (dl.status === 'onTrack' || dl.status === 'dueSoon' || dl.status === 'overdue')
+    right = '<div class="cd" data-due="' + dl.dueMs + '">' + esc(cdText(dl)) + '</div>';
+  else if (dl.status === 'met' || dl.status === 'metLate')
+    right = '<div class="muted">Done: ' + esc(dl.done.length > 10 ? D.formatDateTime(dl.done) : D.formatDate(dl.done)) + (dl.status === 'metLate' ? ' (late)' : '') + '</div>';
+  return '<div class="dl s-' + dl.status + '"><div class="row"><strong class="grow">' + esc(dl.label) + '</strong>' + badge(dl.status) + '</div>' +
+    '<div>Due: ' + esc(dl.dueText) + '</div>' + right + '<div class="muted">' + esc(dl.note) + '</div></div>';
+}
+
+function listView(){
+  let h = '<div class="privacy">Your data never leaves this device. Housing problems are sensitive, so there is no account and no server.</div>';
+  if (mem) h += '<div class="warn">Your browser is blocking storage, so nothing will be saved after you close this page. Export a backup before leaving.</div>';
+  h += '<div class="row"><h2 class="grow">Your problems</h2><button class="primary" data-a="new">+ Report a problem</button></div>';
+  if (!state.cases.length) h += '<div class="card"><p><strong>Start here.</strong> Add the problem and the date and time you first reported it to your landlord. DampClock works out every legal deadline, skipping weekends and bank holidays, and keeps your evidence together.</p></div>';
+  state.cases.slice().sort((a,b)=>b.reportedAt.localeCompare(a.reportedAt)).forEach(c => {
+    const list = D.compute(c), ov = D.overall(list), nx = D.nextDue(list);
+    h += '<div class="card case" tabindex="0" role="button" data-a="open" data-id="' + c.id + '"><div class="row"><strong class="grow">' + esc(c.title) + '</strong>' + badge(ov) + '</div>' +
+      '<div class="muted">' + esc(D.hazardLabel(c.hazard)) + ' - ' + (c.severity === 'emergency' ? 'Emergency' : 'Significant') + ' - reported ' + esc(D.formatDateTime(c.reportedAt)) + '</div>' +
+      (nx ? '<div>Next: ' + esc(nx.label) + ' - <span class="cd" data-due="' + nx.dueMs + '">' + esc(cdText(nx)) + '</span></div>' : '') + '</div>';
+  });
+  return h;
+}
+
+function formView(c){
+  const edit = !!c; c = c || { hazard:'damp', severity:'significant', reportedAt: nowLocal() };
+  const last = state.cases[state.cases.length-1] || {};
+  const v = k => esc(c[k] != null ? c[k] : (edit ? '' : (last[k] || '')));
+  let h = '<form data-form="case" data-id="' + (edit ? c.id : '') + '" class="card"><h2>' + (edit ? 'Edit details' : 'Report a problem') + '</h2>';
+  h += '<label for="title">Short title</label><input id="title" name="title" required placeholder="e.g. Black mould in bedroom" value="' + esc(c.title||'') + '">';
+  h += '<div class="grid"><div><label for="hazard">Type of hazard</label><select id="hazard" name="hazard">' +
+    D.HAZARDS.map(x => '<option value="' + x.id + '"' + (x.id === c.hazard ? ' selected' : '') + '>' + esc(x.label) + (x.phase === 2 ? ' (phase 2)' : '') + '</option>').join('') + '</select></div>';
+  h += '<div><label for="severity">How serious is it?</label><select id="severity" name="severity">' +
+    '<option value="significant"' + (c.severity==='significant'?' selected':'') + '>Significant hazard (serious risk to health) - 10 working days</option>' +
+    '<option value="emergency"' + (c.severity==='emergency'?' selected':'') + '>Emergency (imminent risk) - 24 hours</option></select></div></div>';
+  h += '<p class="muted">Emergency means an imminent and significant risk of harm, such as a gas or carbon monoxide leak, exposed wiring, no heating in cold weather, a major leak, or widespread damp and mould affecting health. Phase 2 hazards (cold, heat, falls, structure, fire, electrical, hygiene) are covered as significant hazards from 30 November 2026.</p>';
+  h += '<div class="grid"><div><label for="reportedAt">When did you first report it?</label><input id="reportedAt" name="reportedAt" type="datetime-local" required value="' + esc(c.reportedAt) + '"></div>';
+  h += '<div><label for="via">How did you report it?</label><input id="via" name="via" placeholder="phone, online form, email..." value="' + v('via') + '"></div></div>';
+  h += '<div class="grid"><div><label for="tenantName">Your name</label><input id="tenantName" name="tenantName" value="' + v('tenantName') + '"></div>' +
+    '<div><label for="landlord">Landlord</label><input id="landlord" name="landlord" placeholder="Council or housing association" value="' + v('landlord') + '"></div>' +
+    '<div><label for="address">Your address</label><input id="address" name="address" value="' + v('address') + '"></div>' +
+    '<div><label for="ref">Landlord reference (if any)</label><input id="ref" name="ref" value="' + esc(c.ref||'') + '"></div></div>';
+  h += '<label for="description">What is wrong?</label><textarea id="description" name="description" placeholder="Where, how bad, who is affected (children, health conditions)">' + esc(c.description||'') + '</textarea>';
+  h += '<div id="formwarn"></div><div class="row" style="margin-top:12px"><button class="primary" type="submit">Save</button><button type="button" data-a="' + (edit ? 'open' : 'list') + '" data-id="' + (edit ? c.id : '') + '">Cancel</button></div></form>';
+  return h;
+}
+
+function caseView(c){
+  const list = D.compute(c), ov = D.overall(list), emergency = c.severity === 'emergency';
+  let h = '<p><button data-a="list">&larr; All problems</button></p>';
+  h += '<div class="card"><div class="row"><h2 class="grow">' + esc(c.title) + '</h2>' + badge(ov) + '</div>' +
+    '<div class="muted">' + esc(D.hazardLabel(c.hazard)) + ' - ' + (emergency ? 'Emergency (24 hours)' : 'Significant hazard') + '<br>Reported ' + esc(D.formatDateTime(c.reportedAt)) + (c.via ? ' by ' + esc(c.via) : '') +
+    (c.landlord ? '<br>Landlord: ' + esc(c.landlord) : '') + (c.address ? '<br>Address: ' + esc(c.address) : '') + '</div>';
+  const h2 = D.HAZARDS.find(x => x.id === c.hazard);
+  if (h2 && h2.phase === 2 && c.reportedAt.slice(0,10) < D.RULES.phase2Start) h += '<div class="warn">This hazard type is only covered from 30 November 2026, and you reported it before then. The clocks below may not apply.</div>';
+  if (c.reportedAt.slice(0,10) > D.LAST_BANK_HOLIDAY) h += '<div class="warn">Bank holidays after ' + esc(D.formatDate(D.LAST_BANK_HOLIDAY)) + ' are not built in yet, so working-day deadlines may be a day out.</div>';
+  h += '<div class="row" style="margin-top:8px"><button class="small" data-a="edit" data-id="' + c.id + '">Edit details</button><button class="small danger" data-a="delete" data-id="' + c.id + '">Delete</button></div></div>';
+
+  h += '<div class="card"><h2>Deadlines</h2>' + list.map(dlHtml).join('') +
+    (list.some(x=>x.status==='overdue') ? '<div class="warn">A deadline has been missed. If the home is not safe, your landlord must provide suitable alternative accommodation at its expense. Use the escalation letter below.</div>' : '') + '</div>';
+
+  h += '<form class="card" data-form="progress" data-id="' + c.id + '"><h2>What has happened so far?</h2><p class="muted">Enter dates as your landlord confirms them. The later clocks start from the day the investigation concluded.</p><div class="grid">' +
+    '<div><label for="investigatedOn">Investigation concluded on</label><input id="investigatedOn" name="investigatedOn" type="date" value="' + esc((c.investigatedOn||'').slice(0,10)) + '"></div>' +
+    '<div><label for="safeOn">' + (emergency ? 'Made safe (date and time)' : 'Safety work completed on') + '</label><input id="safeOn" name="safeOn" type="' + (emergency ? 'datetime-local' : 'date') + '" value="' + esc(emergency ? (c.safeOn||'') : (c.safeOn||'').slice(0,10)) + '"></div>' +
+    '<div><label for="summaryOn">Written summary received on</label><input id="summaryOn" name="summaryOn" type="date" value="' + esc(c.summaryOn||'') + '"></div>' +
+    '<div><label for="suppOn">Preventative work began on</label><input id="suppOn" name="suppOn" type="date" value="' + esc(c.suppOn||'') + '"></div></div>' +
+    '<div class="row" style="margin-top:12px"><button class="primary" type="submit">Update deadlines</button></div></form>';
+
+  h += '<div class="card"><h2>Evidence log</h2><form data-form="log" data-id="' + c.id + '"><div class="grid"><div><label for="logAt">When</label><input id="logAt" name="at" type="datetime-local" required value="' + nowLocal() + '"></div>' +
+    '<div><label for="logType">Type</label><select id="logType" name="type">' + ['Phone call','Email','Letter','Visit or inspection','Landlord reply','Work done','Photo taken','Other'].map(t=>'<option>'+t+'</option>').join('') + '</select></div></div>' +
+    '<label for="logNote">What happened? (who, what was said or promised)</label><textarea id="logNote" name="note" required></textarea>' +
+    '<div class="row" style="margin-top:8px"><button class="primary" type="submit">Add entry</button></div></form>';
+  const logs = (c.log||[]).slice().sort((a,b)=>b.at.localeCompare(a.at));
+  h += logs.length ? '<ul class="log">' + logs.map(e => '<li><strong>' + esc(D.formatDateTime(e.at)) + '</strong> - ' + esc(e.type) + '<br>' + esc(e.note) + ' <button class="small danger" data-a="dellog" data-id="' + c.id + '" data-log="' + e.id + '">Remove</button></li>').join('') + '</ul>' : '<p class="muted">No entries yet. Write things down as they happen, including the date, the name of the person and what they said.</p>';
+  h += '</div>';
+
+  h += '<div class="card"><h2>Letters and evidence pack</h2><div class="row"><button data-a="l1" data-id="' + c.id + '">Draft first report letter</button><button data-a="l2" data-id="' + c.id + '">Draft overdue / escalation letter</button><button data-a="pack" data-id="' + c.id + '">Print evidence pack</button></div>';
+  if (letter && letter.id === c.id) h += '<h3 style="margin-top:14px">' + esc(letter.title) + '</h3><pre class="letter" id="letterText">' + esc(letter.text) + '</pre><div class="row"><button data-a="copy">Copy</button><button data-a="printletter">Print letter</button></div><p class="muted">Check every detail and fill in any [brackets] before sending. Keep a copy and add the sending to your log.</p>';
+  h += '</div>';
+  return h;
+}
+
+function render(){
+  const app = document.getElementById('app');
+  const c = view.id ? getCase(view.id) : null;
+  if (view.name === 'case' && c) app.innerHTML = caseView(c);
+  else if (view.name === 'new') app.innerHTML = formView(null);
+  else if (view.name === 'edit' && c) app.innerHTML = formView(c);
+  else { view = { name: 'list', id: null }; app.innerHTML = listView(); }
+}
+function go(name, id){ view = { name, id: id || null }; render(); window.scrollTo(0,0); }
+
+function printHTML(html){ document.getElementById('printArea').innerHTML = html; window.print(); }
+function packHtml(c){
+  const list = D.compute(c);
+  let h = '<h1>Evidence pack: ' + esc(c.title) + '</h1><p>Generated ' + esc(D.formatDateTime(nowLocal())) + ' by DampClock. Timescales under section 10A Landlord and Tenant Act 1985 and the Hazards in Social Housing (Prescribed Requirements) (England) Regulations 2025.</p>';
+  h += '<p><strong>Tenant:</strong> ' + esc(c.tenantName||'') + '<br><strong>Address:</strong> ' + esc(c.address||'') + '<br><strong>Landlord:</strong> ' + esc(c.landlord||'') + (c.ref ? '<br><strong>Reference:</strong> ' + esc(c.ref) : '') +
+    '<br><strong>Hazard:</strong> ' + esc(D.hazardLabel(c.hazard)) + ' (' + (c.severity === 'emergency' ? 'emergency' : 'significant') + ')<br><strong>First reported:</strong> ' + esc(D.formatDateTime(c.reportedAt)) + (c.via ? ' by ' + esc(c.via) : '') + '</p>';
+  if (c.description) h += '<p><strong>Description:</strong> ' + esc(c.description) + '</p>';
+  h += '<h2>Deadlines</h2><table><tr><th>Duty</th><th>Due</th><th>Done</th><th>Status</th></tr>' + list.map(x => '<tr><td>' + esc(x.label) + '</td><td>' + esc(x.dueText) + '</td><td>' + esc(x.done ? (x.done.length>10 ? D.formatDateTime(x.done) : D.formatDate(x.done)) : '-') + '</td><td>' + LABEL[x.status] + '</td></tr>').join('') + '</table>';
+  const logs = (c.log||[]).slice().sort((a,b)=>a.at.localeCompare(b.at));
+  h += '<h2>Record of contact</h2>' + (logs.length ? '<table><tr><th>When</th><th>Type</th><th>Details</th></tr>' + logs.map(e => '<tr><td>' + esc(D.formatDateTime(e.at)) + '</td><td>' + esc(e.type) + '</td><td>' + esc(e.note) + '</td></tr>').join('') + '</table>' : '<p>No entries.</p>');
+  return h;
+}
+
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-a]'); if (!el) return;
+  const a = el.dataset.a, id = el.dataset.id, c = id ? getCase(id) : null;
+  if (a === 'new') go('new');
+  else if (a === 'list') { letter = null; go('list'); }
+  else if (a === 'open') { if (view.id !== id) letter = null; go('case', id); }
+  else if (a === 'edit') go('edit', id);
+  else if (a === 'delete') { if (c && confirm('Delete "' + c.title + '" and its evidence log? Export a backup first if unsure.')) { state.cases = state.cases.filter(x => x.id !== id); save(); go('list'); } }
+  else if (a === 'dellog') { if (c) { c.log = c.log.filter(e => e.id !== el.dataset.log); save(); render(); } }
+  else if (a === 'l1') { letter = { id, title: 'First report letter', text: D.firstLetter(c) }; render(); document.getElementById('letterText').scrollIntoView({block:'center'}); }
+  else if (a === 'l2') { letter = { id, title: 'Overdue / escalation letter', text: D.escalationLetter(c) }; render(); document.getElementById('letterText').scrollIntoView({block:'center'}); }
+  else if (a === 'copy') { const t = document.getElementById('letterText').textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(()=>{ el.textContent = 'Copied'; }, ()=>{ const r = document.createRange(); r.selectNodeContents(document.getElementById('letterText')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); el.textContent = 'Selected - press Ctrl+C'; }); }
+  else if (a === 'printletter') printHTML('<pre>' + esc(letter.text) + '</pre>');
+  else if (a === 'pack') printHTML(packHtml(c));
+  else if (a === 'export') exportData();
+  else if (a === 'import') document.getElementById('file').click();
+});
+document.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('case')) { ev.preventDefault(); ev.target.click(); } });
+
+document.addEventListener('change', ev => {
+  if (ev.target.name === 'hazard') {
+    const hz = D.HAZARDS.find(x => x.id === ev.target.value), sev = document.getElementById('severity');
+    if (hz && hz.emergencyOnly) { sev.value = 'emergency'; sev.disabled = true; } else sev.disabled = false;
+  }
+});
+
+document.addEventListener('submit', ev => {
+  const f = ev.target.closest('form[data-form]'); if (!f) return;
+  ev.preventDefault();
+  const fd = Object.fromEntries(new FormData(f).entries()), kind = f.dataset.form, id = f.dataset.id;
+  if (kind === 'case') {
+    const hz = D.HAZARDS.find(x => x.id === fd.hazard);
+    if (hz && hz.emergencyOnly) fd.severity = 'emergency';
+    if (!fd.severity) fd.severity = document.getElementById('severity').value;
+    if (id) { Object.assign(getCase(id), fd); save(); go('case', id); }
+    else { const c = Object.assign({ id: uid(), log: [], created: nowLocal() }, fd); state.cases.push(c); save(); go('case', c.id); }
+  } else if (kind === 'progress') {
+    const c = getCase(id); ['investigatedOn','safeOn','summaryOn','suppOn'].forEach(k => { c[k] = fd[k] || ''; });
+    save(); render();
+  } else if (kind === 'log') {
+    const c = getCase(id); c.log = c.log || []; c.log.push({ id: uid(), at: fd.at, type: fd.type, note: fd.note.trim() });
+    save(); render();
+  }
+});
+
+function exportData(){
+  const blob = new Blob([JSON.stringify({ app:'dampclock', version:1, exported:new Date().toISOString(), cases: state.cases }, null, 2)], { type:'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'dampclock-backup-' + nowLocal().slice(0,10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+document.getElementById('file').addEventListener('change', ev => {
+  const file = ev.target.files[0]; if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      if (!data || !Array.isArray(data.cases)) throw new Error('bad');
+      const ok = data.cases.filter(c => c && c.id && c.title && c.reportedAt && /^\d{4}-\d{2}-\d{2}/.test(c.reportedAt));
+      if (!ok.length) throw new Error('none');
+      const replace = confirm('Found ' + ok.length + ' problem(s). OK = replace what is on this device. Cancel = merge with it.');
+      if (replace) state.cases = ok; else ok.forEach(c => { const i = state.cases.findIndex(x => x.id === c.id); if (i >= 0) state.cases[i] = c; else state.cases.push(c); });
+      state.cases.forEach(c => { c.log = Array.isArray(c.log) ? c.log : []; c.severity = c.severity === 'emergency' ? 'emergency' : 'significant'; });
+      save(); go('list');
+    } catch(e) { alert('That file is not a valid DampClock backup.'); }
+    ev.target.value = '';
+  };
+  r.readAsText(file);
+});
+
+setInterval(() => { document.querySelectorAll('[data-due]').forEach(el => { el.textContent = D.formatRemaining(+el.dataset.due - Date.now()); }); }, 1000);
+setInterval(() => { const t = document.activeElement && document.activeElement.tagName; if (t !== 'INPUT' && t !== 'TEXTAREA' && t !== 'SELECT') render(); }, 60000);
+
+load(); render();
+})();
+</script>
+</body>
+</html>
