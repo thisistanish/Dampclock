@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DampClock - Awaab's Law deadline tracker</title>
+<meta name="description" content="A private, offline tracker that turns Awaab's Law into deadlines tenants can enforce. No account, no server, no tracking.">
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--text:#14202b;--muted:#586675;--line:#dbe1e8;--brand:#0b5cad;--brand2:#0a3f7a;--brand-t:#fff;
+--ok:#17753f;--okbg:#e2f3e9;--warn:#8a5a00;--warnbg:#fff0c9;--bad:#b3261e;--badbg:#fde3e0;--info:#3d4d5c;--infobg:#e7ecf1;--shadow:0 1px 2px rgba(10,30,50,.06),0 4px 14px rgba(10,30,50,.06)}
+:root[data-theme=dark]{--bg:#0f1318;--card:#1a2027;--text:#e8ecf0;--muted:#9aa6b2;--line:#2c353e;--brand:#5aa7f0;--brand2:#2f6fb0;--brand-t:#08121c;
+--ok:#6fd49a;--okbg:#16301f;--warn:#f1c35b;--warnbg:#3a2e0e;--bad:#ff8f87;--badbg:#3d1a18;--info:#b4c0cc;--infobg:#242e38;--shadow:0 1px 2px rgba(0,0,0,.4)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1318;--card:#1a2027;--text:#e8ecf0;--muted:#9aa6b2;--line:#2c353e;--brand:#5aa7f0;--brand2:#2f6fb0;--brand-t:#08121c;
+--ok:#6fd49a;--okbg:#16301f;--warn:#f1c35b;--warnbg:#3a2e0e;--bad:#ff8f87;--badbg:#3d1a18;--info:#b4c0cc;--infobg:#242e38;--shadow:0 1px 2px rgba(0,0,0,.4)}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:var(--card);padding:8px;z-index:99}
+header.top{background:linear-gradient(135deg,var(--brand2),var(--brand));color:#fff}
+:root[data-theme=dark] header.top,:root:not([data-theme=light]) header.top{color:#fff}
+.wrap{max-width:960px;margin:0 auto;padding:16px}
+.brand{display:flex;gap:12px;align-items:center}.brand svg{flex:none}
+h1{margin:0;font-size:1.6rem;letter-spacing:-.02em}h2{font-size:1.15rem;margin:0 0 10px}h3{font-size:1rem;margin:0 0 6px}
+.tag{margin:0;opacity:.9}
+header .btn,header button{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35)}
+header button:hover{background:rgba(255,255,255,.25)}
+.privacy{display:flex;gap:10px;background:var(--infobg);color:var(--info);border-radius:10px;padding:10px 14px;font-size:.9rem;margin:6px 0 14px}
+button,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:8px 14px;cursor:pointer;min-height:42px;transition:transform .05s,background .15s}
+button:hover{border-color:var(--brand)}button:active{transform:translateY(1px)}
+button.primary{background:var(--brand);color:var(--brand-t);border-color:var(--brand);font-weight:700}
+button.danger{color:var(--bad)}button.small{padding:4px 10px;min-height:34px;font-size:.85rem}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.grow{flex:1;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0;box-shadow:var(--shadow)}
+.case{cursor:pointer;transition:border-color .15s,transform .1s}.case:hover{border-color:var(--brand);transform:translateY(-1px)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0}@media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{border-radius:12px;padding:12px;text-align:center;border:1px solid var(--line);background:var(--card)}
+.stat b{display:block;font-size:1.8rem;line-height:1.1}.stat span{font-size:.8rem;color:var(--muted)}
+.stat.bad b{color:var(--bad)}.stat.warn b{color:var(--warn)}.stat.ok b{color:var(--ok)}
+label{display:block;font-weight:600;font-size:.9rem;margin:12px 0 4px}
+input,select,textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
+textarea{min-height:90px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.78rem;font-weight:700;white-space:nowrap}
+.s-onTrack,.s-waiting{background:var(--infobg);color:var(--info)}.s-dueSoon{background:var(--warnbg);color:var(--warn)}
+.s-overdue{background:var(--badbg);color:var(--bad)}.s-met,.s-complete,.s-exempt{background:var(--okbg);color:var(--ok)}.s-metLate{background:var(--warnbg);color:var(--warn)}
+.hero{border-radius:14px;padding:18px;margin:14px 0;color:var(--text);border:1px solid var(--line);background:var(--card);box-shadow:var(--shadow)}
+.hero.t-bad{background:var(--badbg);border-color:var(--bad)}.hero.t-warn{background:var(--warnbg);border-color:var(--warn)}.hero.t-ok{background:var(--okbg);border-color:var(--ok)}
+.big{font-size:2.1rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15;margin:4px 0}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .4s}
+.tip{border-left:5px solid var(--brand);background:var(--infobg);padding:10px 14px;border-radius:8px;margin:10px 0}
+.tip.bad{border-color:var(--bad);background:var(--badbg)}.tip.warn{border-color:var(--warn);background:var(--warnbg)}.tip.ok{border-color:var(--ok);background:var(--okbg)}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;display:flex;gap:6px;overflow-x:auto}
+.nav a{white-space:nowrap;padding:6px 12px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--text);text-decoration:none;font-size:.9rem}
+.steps{position:relative;margin:6px 0 0 8px;padding-left:22px;border-left:3px solid var(--line)}
+.dl{position:relative;border:1px solid var(--line);padding:10px 14px;margin:12px 0;background:var(--bg);border-radius:10px}
+.dl:before{content:"";position:absolute;left:-36px;top:14px;width:18px;height:18px;border-radius:50%;background:var(--line);border:3px solid var(--card)}
+.dl.s-overdue:before{background:var(--bad)}.dl.s-dueSoon:before,.dl.s-metLate:before{background:var(--warn)}.dl.s-met:before,.dl.s-exempt:before{background:var(--ok)}.dl.s-onTrack:before{background:var(--brand)}
+.dl.s-overdue{border-color:var(--bad)}.dl.s-dueSoon{border-color:var(--warn)}
+.dl .cd{font-weight:800;font-variant-numeric:tabular-nums;font-size:1.1rem}.muted{color:var(--muted);font-size:.9rem}
+.warn{background:var(--warnbg);color:var(--warn);padding:8px 12px;border-radius:8px;margin:8px 0;font-size:.9rem}
+.log{padding:0;margin:0}.log li{list-style:none;padding:10px 0;border-bottom:1px solid var(--line)}
+.chip{display:inline-block;background:var(--infobg);color:var(--info);border-radius:6px;padding:0 8px;font-size:.78rem;font-weight:700;margin-right:6px}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.photos figure{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.photos img{width:100%;height:120px;object-fit:cover;display:block;cursor:zoom-in}.photos figcaption{padding:6px 8px;font-size:.8rem}
+pre.letter{white-space:pre-wrap;font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px}
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+#lightbox.on{display:flex}#lightbox img{max-width:100%;max-height:100%;border-radius:8px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14202b;color:#fff;padding:10px 18px;border-radius:99px;display:none;z-index:60}
+footer{color:var(--muted);font-size:.85rem;padding:10px 0 40px}
+#printArea{display:none}
+@media print{body>*:not(#printArea){display:none!important}#printArea{display:block;color:#000;background:#fff;font-size:11pt}
+#printArea table{width:100%;border-collapse:collapse;margin-bottom:10px}#printArea td,#printArea th{border:1px solid #888;padding:4px 6px;text-align:left;vertical-align:top}
+#printArea img{max-width:48%;margin:4px;border:1px solid #888}#printArea pre{white-space:pre-wrap;font:inherit}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#app">Skip to content</a>
+<header class="top"><div class="wrap"><div class="row">
+  <div class="brand grow">
+    <svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="#fff" stroke-width="3"/><path d="M24 11v14l9 5" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h1>DampClock</h1><p class="tag">Awaab's Law deadlines you can actually enforce.</p></div>
+  </div>
+  <div class="row"><button data-a="theme" id="themeBtn" aria-label="Change theme">Theme: auto</button><button data-a="export">Export backup</button><button data-a="import">Import backup</button><input type="file" id="file" accept="application/json" hidden></div>
+</div></div></header>
+<main class="wrap" id="app"></main>
+<div class="wrap"><footer>
+  <p>Private by design: no server, no account, no tracking, no network requests. Everything stays in this browser (localStorage and IndexedDB for photos). Clearing your browser data deletes it, so export a backup.</p>
+  <p>Not legal advice. Timescales come from GOV.UK guidance for social landlords and may change. Applies to social housing in England only. Help: <strong>Shelter</strong>, <strong>Citizens Advice</strong>, the <strong>Housing Ombudsman</strong>.</p>
+</footer></div>
+<div id="lightbox" data-a="unzoom" role="dialog" aria-label="Photo"></div>
+<div id="toast" role="status"></div>
+<div id="printArea"></div>
+<script src="deadlines.js"></script>
+<script>
+(function(){
+'use strict';
+const D = window.Deadlines, KEY = 'dampclock.v1', TKEY = 'dampclock.theme';
+let state = { cases: [] }, view = { name: 'list', id: null }, letter = null, mem = false, db = null, photos = [];
+
+function load(){ try { const r = localStorage.getItem(KEY); if (r) state = JSON.parse(r); if(!state || !Array.isArray(state.cases)) state={cases:[]}; } catch(e){ mem = true; } }
+function save(){ if (mem) return; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){ mem = true; render(); } }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function nowLocal(){ const d = new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,16); }
+function getCase(id){ return state.cases.find(c => c.id === id); }
+function toast(t){ const e = document.getElementById('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(()=>{ e.style.display = 'none'; }, 2200); }
+function download(name, type, text){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 1500); }
+
+/* theme */
+function applyTheme(){ const t = localStorage.getItem(TKEY) || 'auto'; if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t); const b = document.getElementById('themeBtn'); if (b) b.textContent = 'Theme: ' + t; }
+function cycleTheme(){ const o = ['auto','light','dark']; let t = 'auto'; try { t = localStorage.getItem(TKEY) || 'auto'; localStorage.setItem(TKEY, o[(o.indexOf(t)+1)%3]); } catch(e){} applyTheme(); }
+
+/* photos (IndexedDB) */
+function openDB(){ return new Promise(res => { try { if (!window.indexedDB) return res(null); const r = indexedDB.open('dampclock', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch(e){ res(null); } }); }
+function dbDo(mode, fn){ return new Promise(res => { if (!db) return res(null); try { const tx = db.transaction('photos', mode); const rq = fn(tx.objectStore('photos')); tx.oncomplete = () => res(rq && rq.result !== undefined ? rq.result : true); tx.onerror = () => res(null); } catch(e){ res(null); } }); }
+function shrink(file){ return new Promise((res, rej) => { const url = URL.createObjectURL(file), img = new Image(); img.onload = () => { const s = Math.min(1, 1280 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.round(img.width*s); cv.height = Math.round(img.height*s); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', 0.8)); }; img.onerror = () => { URL.revokeObjectURL(url); rej(); }; img.src = url; }); }
+const casePhotos = id => photos.filter(p => p.caseId === id).sort((a,b)=>a.at.localeCompare(b.at));
+
+/* views */
+const LABEL = { onTrack:'On track', dueSoon:'Due soon', overdue:'Overdue', met:'Met', metLate:'Met late', waiting:'Waiting', exempt:'Not required', complete:'All met' };
+const badge = s => '<span class="badge s-' + s + '">' + LABEL[s] + '</span>';
+const cdText = ms => D.formatRemaining(ms - Date.now());
+function focusDl(list){ return list.filter(x => x.status === 'overdue').sort((a,b)=>a.dueMs-b.dueMs)[0] || D.nextDue(list); }
+
+function dlHtml(dl){
+  let right = '';
+  if (dl.status === 'onTrack' || dl.status === 'dueSoon' || dl.status === 'overdue') right = '<div class="cd" data-due="' + dl.dueMs + '">' + esc(cdText(dl.dueMs)) + '</div>';
+  else if (dl.status === 'met' || dl.status === 'metLate') right = '<div class="muted">Done: ' + esc(dl.done.length > 10 ? D.formatDateTime(dl.done) : D.formatDate(dl.done)) + (dl.status === 'metLate' ? ' (late)' : '') + '</div>';
+  return '<div class="dl s-' + dl.status + '"><div class="row"><strong class="grow">' + esc(dl.label) + '</strong>' + badge(dl.status) + '</div><div>Due: ' + esc(dl.dueText) + '</div>' + right + '<div class="muted">' + esc(dl.note) + '</div></div>';
+}
+
+function listView(){
+  let h = '<div class="privacy"><span aria-hidden="true">&#128274;</span><span>Your data never leaves this device. Housing problems are sensitive, so there is no account and no server.</span></div>';
+  if (mem) h += '<div class="warn">Your browser is blocking storage, so nothing will be saved after you close this page. Export a backup before leaving.</div>';
+  const all = state.cases.map(c => ({ c, list: D.compute(c) })), ov = all.map(x => D.overall(x.list));
+  const n = s => ov.filter(x => x === s).length;
+  if (all.length) h += '<div class="stats"><div class="stat bad"><b>' + n('overdue') + '</b><span>Overdue</span></div><div class="stat warn"><b>' + n('dueSoon') + '</b><span>Due soon</span></div><div class="stat"><b>' + (n('onTrack') + n('waiting')) + '</b><span>On track</span></div><div class="stat ok"><b>' + n('complete') + '</b><span>All met</span></div></div>';
+  h += '<div class="row"><h2 class="grow" style="margin:0">Your problems</h2><button class="primary" data-a="new">+ Report a problem</button></div>';
+  if (!all.length) h += '<div class="card"><h3>Start here</h3><p>Add the problem and the date and time you first reported it to your landlord. DampClock works out every legal deadline, skipping weekends and bank holidays, counts down live, and keeps your evidence, photos and letters together.</p><ol><li>Report a problem</li><li>Log every call and reply</li><li>If a deadline is missed, send the escalation letter</li></ol></div>';
+  all.sort((a,b)=>b.c.reportedAt.localeCompare(a.c.reportedAt)).forEach(x => {
+    const c = x.c, o = D.overall(x.list), nx = focusDl(x.list), p = D.progress(x.list);
+    h += '<div class="card case" tabindex="0" role="button" data-a="open" data-id="' + c.id + '"><div class="row"><strong class="grow">' + esc(c.title) + '</strong>' + badge(o) + '</div>' +
+      '<div class="muted">' + esc(D.hazardLabel(c.hazard)) + ' - ' + (c.severity === 'emergency' ? 'Emergency' : 'Significant') + ' - reported ' + esc(D.formatDateTime(c.reportedAt)) + '</div>' +
+      '<div class="bar" aria-label="' + p.pct + '% of duties met"><i style="width:' + p.pct + '%"></i></div>' +
+      (nx ? '<div>Next: ' + esc(nx.label) + ' - <strong data-due="' + nx.dueMs + '">' + esc(cdText(nx.dueMs)) + '</strong></div>' : '<div class="muted">' + p.done + ' of ' + p.total + ' duties met</div>') + '</div>';
+  });
+  return h;
+}
+
+function formView(c){
+  const edit = !!c; c = c || { hazard:'damp', severity:'significant', reportedAt: nowLocal() };
+  const last = state.cases[state.cases.length-1] || {};
+  const v = k => esc(c[k] != null ? c[k] : (edit ? '' : (last[k] || '')));
+  const hz0 = D.HAZARDS.find(x => x.id === c.hazard);
+  let h = '<form data-form="case" data-id="' + (edit ? c.id : '') + '" class="card"><h2>' + (edit ? 'Edit details' : 'Report a problem') + '</h2>';
+  h += '<label for="title">Short title</label><input id="title" name="title" required placeholder="e.g. Black mould in bedroom" value="' + esc(c.title||'') + '">';
+  h += '<div class="grid"><div><label for="hazard">Type of hazard</label><select id="hazard" name="hazard">' + D.HAZARDS.map(x => '<option value="' + x.id + '"' + (x.id === c.hazard ? ' selected' : '') + '>' + esc(x.label) + (x.phase === 2 ? ' (phase 2)' : '') + '</option>').join('') + '</select></div>';
+  h += '<div><label for="severity">How serious is it?</label><select id="severity" name="severity"' + (hz0 && hz0.emergencyOnly ? ' disabled' : '') + '><option value="significant"' + (c.severity==='significant'?' selected':'') + '>Significant hazard - 10 working days</option><option value="emergency"' + (c.severity==='emergency'?' selected':'') + '>Emergency - 24 hours</option></select></div></div>';
+  h += '<p class="muted">Emergency means an imminent and significant risk of harm, such as a gas or carbon monoxide leak, exposed wiring, no heating in cold weather or a major leak. Phase 2 hazards are covered from 30 November 2026.</p>';
+  h += '<div class="grid"><div><label for="reportedAt">When did you first report it?</label><input id="reportedAt" name="reportedAt" type="datetime-local" required value="' + esc(c.reportedAt) + '"></div>';
+  h += '<div><label for="via">How did you report it?</label><input id="via" name="via" placeholder="phone, online form, email..." value="' + v('via') + '"></div></div>';
+  h += '<div class="grid"><div><label for="tenantName">Your name</label><input id="tenantName" name="tenantName" value="' + v('tenantName') + '"></div><div><label for="landlord">Landlord</label><input id="landlord" name="landlord" placeholder="Council or housing association" value="' + v('landlord') + '"></div><div><label for="address">Your address</label><input id="address" name="address" value="' + v('address') + '"></div><div><label for="ref">Landlord reference (if any)</label><input id="ref" name="ref" value="' + esc(c.ref||'') + '"></div></div>';
+  h += '<label for="description">What is wrong?</label><textarea id="description" name="description" placeholder="Where, how bad, who is affected (children, health conditions)">' + esc(c.description||'') + '</textarea>';
+  h += '<div class="row" style="margin-top:14px"><button class="primary" type="submit">Save</button><button type="button" data-a="' + (edit ? 'open' : 'list') + '" data-id="' + (edit ? c.id : '') + '">Cancel</button></div></form>';
+  return h;
+}
+
+function caseView(c){
+  const list = D.compute(c), ov = D.overall(list), emergency = c.severity === 'emergency', p = D.progress(list), act = D.nextAction(list), nx = focusDl(list), ph = casePhotos(c.id);
+  let h = '<p><button data-a="list">&larr; All problems</button></p>';
+  h += '<div class="hero t-' + (ov === 'overdue' ? 'bad' : ov === 'dueSoon' ? 'warn' : ov === 'complete' ? 'ok' : 'info') + '"><div class="row"><h2 class="grow" style="margin:0">' + esc(c.title) + '</h2>' + badge(ov) + '</div>' +
+    '<div class="muted">' + esc(D.hazardLabel(c.hazard)) + ' - ' + (emergency ? 'Emergency (24 hours)' : 'Significant hazard') + ' - reported ' + esc(D.formatDateTime(c.reportedAt)) + (c.via ? ' by ' + esc(c.via) : '') + (c.landlord ? ' - ' + esc(c.landlord) : '') + '</div>' +
+    (nx ? '<div style="margin-top:10px">' + (nx.status === 'overdue' ? 'Missed deadline: ' : 'Next deadline: ') + '<strong>' + esc(nx.label) + '</strong></div><div class="big" data-due="' + nx.dueMs + '">' + esc(cdText(nx.dueMs)) + '</div><div class="muted">Due ' + esc(nx.dueText) + '</div>' : '<div class="big">' + (ov === 'complete' ? 'All duties met' : 'Waiting for dates') + '</div>') +
+    '<div class="bar" aria-label="' + p.pct + '% met"><i style="width:' + p.pct + '%"></i></div><div class="muted">' + p.done + ' of ' + p.total + ' duties met</div></div>';
+  h += '<div class="tip ' + act.tone + '"><strong>What to do now.</strong> ' + esc(act.text) + '</div>';
+  const hz = D.HAZARDS.find(x => x.id === c.hazard);
+  if (hz && hz.phase === 2 && c.reportedAt.slice(0,10) < D.RULES.phase2Start) h += '<div class="warn">This hazard type is only covered from 30 November 2026, and you reported it before then. The clocks below may not apply.</div>';
+  if (c.reportedAt.slice(0,10) > D.LAST_BANK_HOLIDAY) h += '<div class="warn">Bank holidays after ' + esc(D.formatDate(D.LAST_BANK_HOLIDAY)) + ' are not built in yet, so working-day deadlines may be a day out.</div>';
+  h += '<nav class="nav" aria-label="Sections"><a href="#sec-dl">Deadlines</a><a href="#sec-prog">Progress</a><a href="#sec-log">Evidence log</a><a href="#sec-photo">Photos</a><a href="#sec-letters">Letters</a></nav>';
+
+  h += '<div class="card" id="sec-dl"><div class="row"><h2 class="grow" style="margin:0">Deadlines</h2><button class="small" data-a="ics" data-id="' + c.id + '">Add to calendar (.ics)</button></div><div class="steps">' + list.map(dlHtml).join('') + '</div></div>';
+
+  h += '<form class="card" id="sec-prog" data-form="progress" data-id="' + c.id + '"><h2>What has happened so far?</h2><p class="muted">Enter dates as your landlord confirms them. The later clocks start from the day the investigation concluded.</p><div class="grid">' +
+    '<div><label for="investigatedOn">Investigation concluded on</label><input id="investigatedOn" name="investigatedOn" type="date" value="' + esc((c.investigatedOn||'').slice(0,10)) + '"></div>' +
+    '<div><label for="safeOn">' + (emergency ? 'Made safe (date and time)' : 'Safety work completed on') + '</label><input id="safeOn" name="safeOn" type="' + (emergency ? 'datetime-local' : 'date') + '" value="' + esc(emergency ? (c.safeOn||'') : (c.safeOn||'').slice(0,10)) + '"></div>' +
+    '<div><label for="summaryOn">Written summary received on</label><input id="summaryOn" name="summaryOn" type="date" value="' + esc(c.summaryOn||'') + '"></div>' +
+    '<div><label for="suppOn">Preventative work began on</label><input id="suppOn" name="suppOn" type="date" value="' + esc(c.suppOn||'') + '"></div></div>' +
+    '<div class="row" style="margin-top:14px"><button class="primary" type="submit">Update deadlines</button></div></form>';
+
+  h += '<div class="card" id="sec-log"><h2>Evidence log</h2><form data-form="log" data-id="' + c.id + '"><div class="grid"><div><label for="logAt">When</label><input id="logAt" name="at" type="datetime-local" required value="' + nowLocal() + '"></div>' +
+    '<div><label for="logType">Type</label><select id="logType" name="type">' + ['Phone call','Email','Letter','Visit or inspection','Landlord reply','Work done','Other'].map(t=>'<option>'+t+'</option>').join('') + '</select></div></div>' +
+    '<label for="logNote">What happened? (who, what was said or promised)</label><textarea id="logNote" name="note" required></textarea><div class="row" style="margin-top:10px"><button class="primary" type="submit">Add entry</button></div></form>';
+  const logs = (c.log||[]).slice().sort((a,b)=>b.at.localeCompare(a.at));
+  h += logs.length ? '<ul class="log">' + logs.map(e => '<li><span class="chip">' + esc(e.type) + '</span><strong>' + esc(D.formatDateTime(e.at)) + '</strong><br>' + esc(e.note) + ' <button class="small danger" data-a="dellog" data-id="' + c.id + '" data-log="' + e.id + '">Remove</button></li>').join('') + '</ul>' : '<p class="muted">No entries yet. Write things down as they happen: the date, the name of the person and what they said.</p>';
+  h += '</div>';
+
+  h += '<div class="card" id="sec-photo"><h2>Photo evidence</h2>';
+  if (!db) h += '<p class="muted">Photo storage is not available in this browser.</p>';
+  else h += '<p class="muted">Photos are resized and stored only on this device. Include something for scale and take them in good light.</p><label for="photoCap">Caption (optional)</label><input id="photoCap" placeholder="e.g. Mould on bedroom wall, left of window"><label for="photoIn">Add photos</label><input id="photoIn" type="file" accept="image/*" multiple data-case="' + c.id + '">' +
+    (ph.length ? '<div class="photos">' + ph.map(x => '<figure><img src="' + esc(x.data) + '" alt="' + esc(x.caption || 'Evidence photo') + '" data-a="zoom" data-pid="' + x.id + '"><figcaption>' + esc(D.formatDateTime(x.at)) + (x.caption ? '<br>' + esc(x.caption) : '') + '<br><button class="small danger" data-a="delphoto" data-pid="' + x.id + '">Remove</button></figcaption></figure>').join('') + '</div>' : '<p class="muted">No photos yet.</p>');
+  h += '</div>';
+
+  h += '<div class="card" id="sec-letters"><h2>Letters and evidence pack</h2><div class="row"><button data-a="l1" data-id="' + c.id + '">Draft first report letter</button><button data-a="l2" data-id="' + c.id + '">Draft overdue / escalation letter</button><button data-a="pack" data-id="' + c.id + '">Print evidence pack</button></div>';
+  if (letter && letter.id === c.id) h += '<h3 style="margin-top:14px">' + esc(letter.title) + '</h3><pre class="letter" id="letterText">' + esc(letter.text) + '</pre><div class="row"><button data-a="copy">Copy</button><button data-a="printletter">Print letter</button><button data-a="dlletter">Download .txt</button></div><p class="muted">Check every detail and fill in any [brackets] before sending. Keep a copy and add the sending to your log.</p>';
+  h += '</div><div class="row"><button class="small" data-a="edit" data-id="' + c.id + '">Edit details</button><button class="small danger" data-a="delete" data-id="' + c.id + '">Delete this problem</button></div>';
+  return h;
+}
+
+function render(){
+  const app = document.getElementById('app'), c = view.id ? getCase(view.id) : null;
+  if (view.name === 'case' && c) app.innerHTML = caseView(c);
+  else if (view.name === 'new') app.innerHTML = formView(null);
+  else if (view.name === 'edit' && c) app.innerHTML = formView(c);
+  else { view = { name:'list', id:null }; app.innerHTML = listView(); }
+}
+function go(name, id){ view = { name, id: id || null }; render(); window.scrollTo(0,0); }
+
+function printHTML(html){ document.getElementById('printArea').innerHTML = html; window.print(); }
+function packHtml(c){
+  const list = D.compute(c), ph = casePhotos(c.id);
+  let h = '<h1>Evidence pack: ' + esc(c.title) + '</h1><p>Generated ' + esc(D.formatDateTime(nowLocal())) + ' by DampClock. Timescales under section 10A Landlord and Tenant Act 1985 and the Hazards in Social Housing (Prescribed Requirements) (England) Regulations 2025.</p>';
+  h += '<p><strong>Tenant:</strong> ' + esc(c.tenantName||'') + '<br><strong>Address:</strong> ' + esc(c.address||'') + '<br><strong>Landlord:</strong> ' + esc(c.landlord||'') + (c.ref ? '<br><strong>Reference:</strong> ' + esc(c.ref) : '') + '<br><strong>Hazard:</strong> ' + esc(D.hazardLabel(c.hazard)) + ' (' + (c.severity === 'emergency' ? 'emergency' : 'significant') + ')<br><strong>First reported:</strong> ' + esc(D.formatDateTime(c.reportedAt)) + (c.via ? ' by ' + esc(c.via) : '') + '</p>';
+  if (c.description) h += '<p><strong>Description:</strong> ' + esc(c.description) + '</p>';
+  h += '<h2>Deadlines</h2><table><tr><th>Duty</th><th>Due</th><th>Done</th><th>Status</th></tr>' + list.map(x => '<tr><td>' + esc(x.label) + '</td><td>' + esc(x.dueText) + '</td><td>' + esc(x.done ? (x.done.length>10 ? D.formatDateTime(x.done) : D.formatDate(x.done)) : '-') + '</td><td>' + LABEL[x.status] + '</td></tr>').join('') + '</table>';
+  const logs = (c.log||[]).slice().sort((a,b)=>a.at.localeCompare(b.at));
+  h += '<h2>Record of contact</h2>' + (logs.length ? '<table><tr><th>When</th><th>Type</th><th>Details</th></tr>' + logs.map(e => '<tr><td>' + esc(D.formatDateTime(e.at)) + '</td><td>' + esc(e.type) + '</td><td>' + esc(e.note) + '</td></tr>').join('') + '</table>' : '<p>No entries.</p>');
+  if (ph.length) h += '<h2>Photographs</h2>' + ph.map(x => '<img src="' + esc(x.data) + '" alt=""><div>' + esc(D.formatDateTime(x.at)) + (x.caption ? ' - ' + esc(x.caption) : '') + '</div>').join('');
+  return h;
+}
+
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-a]'); if (!el) return;
+  const a = el.dataset.a, id = el.dataset.id, c = id ? getCase(id) : null;
+  if (a === 'new') go('new');
+  else if (a === 'list') { letter = null; go('list'); }
+  else if (a === 'open') { if (view.id !== id) letter = null; go('case', id); }
+  else if (a === 'edit') go('edit', id);
+  else if (a === 'theme') cycleTheme();
+  else if (a === 'delete') { if (c && confirm('Delete "' + c.title + '", its evidence log and its photos? Export a backup first if unsure.')) { casePhotos(id).forEach(p => dbDo('readwrite', s => s.delete(p.id))); photos = photos.filter(p => p.caseId !== id); state.cases = state.cases.filter(x => x.id !== id); save(); go('list'); } }
+  else if (a === 'dellog') { if (c) { c.log = c.log.filter(e => e.id !== el.dataset.log); save(); render(); } }
+  else if (a === 'l1' || a === 'l2') { letter = { id, title: a === 'l1' ? 'First report letter' : 'Overdue / escalation letter', text: a === 'l1' ? D.firstLetter(c) : D.escalationLetter(c) }; render(); document.getElementById('letterText').scrollIntoView({block:'center'}); }
+  else if (a === 'copy') { const t = document.getElementById('letterText').textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(()=>toast('Copied to clipboard'), ()=>{ const r = document.createRange(); r.selectNodeContents(document.getElementById('letterText')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Selected - press Ctrl+C'); }); }
+  else if (a === 'printletter') printHTML('<pre>' + esc(letter.text) + '</pre>');
+  else if (a === 'dlletter') download('dampclock-letter.txt', 'text/plain', letter.text);
+  else if (a === 'pack') printHTML(packHtml(c));
+  else if (a === 'ics') { const ics = D.toICS(c, D.compute(c)); if (ics.indexOf('BEGIN:VEVENT') < 0) toast('No open deadlines to add yet'); else { download('dampclock-deadlines.ics', 'text/calendar', ics); toast('Calendar file downloaded'); } }
+  else if (a === 'zoom') { const p = photos.find(x => x.id === el.dataset.pid); if (p) { const lb = document.getElementById('lightbox'); lb.innerHTML = '<img alt="Evidence photo" src="' + esc(p.data) + '">'; lb.classList.add('on'); } }
+  else if (a === 'unzoom') { const lb = document.getElementById('lightbox'); lb.classList.remove('on'); lb.innerHTML = ''; }
+  else if (a === 'delphoto') { const pid = el.dataset.pid; dbDo('readwrite', s => s.delete(pid)); photos = photos.filter(p => p.id !== pid); render(); }
+  else if (a === 'export') exportData();
+  else if (a === 'import') document.getElementById('file').click();
+});
+document.addEventListener('keydown', ev => {
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('case')) { ev.preventDefault(); ev.target.click(); }
+  if (ev.key === 'Escape') { const lb = document.getElementById('lightbox'); lb.classList.remove('on'); lb.innerHTML = ''; }
+});
+
+document.addEventListener('change', async ev => {
+  const t = ev.target;
+  if (t.name === 'hazard') { const hz = D.HAZARDS.find(x => x.id === t.value), sev = document.getElementById('severity'); if (hz && hz.emergencyOnly) { sev.value = 'emergency'; sev.disabled = true; } else sev.disabled = false; }
+  if (t.id === 'photoIn' && t.files.length) {
+    const cid = t.dataset.case, cap = (document.getElementById('photoCap').value || '').trim(); let n = 0;
+    for (const f of t.files) { try { const data = await shrink(f), p = { id: uid(), caseId: cid, at: nowLocal(), caption: cap, data }; if (await dbDo('readwrite', s => s.put(p))) { photos.push(p); n++; } } catch(e){} }
+    toast(n ? n + ' photo(s) saved on this device' : 'Could not save photos'); render();
+  }
+});
+
+document.addEventListener('submit', ev => {
+  const f = ev.target.closest('form[data-form]'); if (!f) return;
+  ev.preventDefault();
+  const fd = Object.fromEntries(new FormData(f).entries()), kind = f.dataset.form, id = f.dataset.id;
+  if (kind === 'case') {
+    const hz = D.HAZARDS.find(x => x.id === fd.hazard);
+    if (hz && hz.emergencyOnly) fd.severity = 'emergency';
+    if (!fd.severity) fd.severity = document.getElementById('severity').value;
+    if (id) { Object.assign(getCase(id), fd); save(); go('case', id); }
+    else { const c = Object.assign({ id: uid(), log: [], created: nowLocal() }, fd); state.cases.push(c); save(); go('case', c.id); }
+  } else if (kind === 'progress') {
+    const c = getCase(id); ['investigatedOn','safeOn','summaryOn','suppOn'].forEach(k => { c[k] = fd[k] || ''; }); save(); render(); toast('Deadlines updated');
+  } else if (kind === 'log') {
+    const c = getCase(id); c.log = c.log || []; c.log.push({ id: uid(), at: fd.at, type: fd.type, note: fd.note.trim() }); save(); render(); toast('Entry added');
+  }
+});
+
+function exportData(){ download('dampclock-backup-' + nowLocal().slice(0,10) + '.json', 'application/json', JSON.stringify({ app:'dampclock', version:2, exported:new Date().toISOString(), cases: state.cases, photos }, null, 2)); toast('Backup downloaded'); }
+document.getElementById('file').addEventListener('change', ev => {
+  const file = ev.target.files[0]; if (!file) return;
+  const r = new FileReader();
+  r.onload = async () => {
+    try {
+      const data = JSON.parse(r.result);
+      if (!data || !Array.isArray(data.cases)) throw new Error('bad');
+      const ok = data.cases.filter(c => c && c.id && c.title && c.reportedAt && /^\d{4}-\d{2}-\d{2}/.test(c.reportedAt));
+      if (!ok.length) throw new Error('none');
+      const replace = confirm('Found ' + ok.length + ' problem(s). OK = replace what is on this device. Cancel = merge with it.');
+      if (replace) { state.cases = ok; for (const p of photos) await dbDo('readwrite', s => s.delete(p.id)); photos = []; }
+      else ok.forEach(c => { const i = state.cases.findIndex(x => x.id === c.id); if (i >= 0) state.cases[i] = c; else state.cases.push(c); });
+      state.cases.forEach(c => { c.log = Array.isArray(c.log) ? c.log : []; c.severity = c.severity === 'emergency' ? 'emergency' : 'significant'; });
+      for (const p of (Array.isArray(data.photos) ? data.photos : [])) { if (p && p.id && p.caseId && typeof p.data === 'string' && p.data.indexOf('data:image/') === 0 && !photos.some(x => x.id === p.id)) { if (await dbDo('readwrite', s => s.put(p))) photos.push(p); } }
+      save(); go('list'); toast('Backup imported');
+    } catch(e) { alert('That file is not a valid DampClock backup.'); }
+    ev.target.value = '';
+  };
+  r.readAsText(file);
+});
+
+setInterval(() => { document.querySelectorAll('[data-due]').forEach(el => { el.textContent = D.formatRemaining(+el.dataset.due - Date.now()); }); }, 1000);
+setInterval(() => { const t = document.activeElement && document.activeElement.tagName; if (t !== 'INPUT' && t !== 'TEXTAREA' && t !== 'SELECT') render(); }, 60000);
+
+load(); applyTheme(); render();
+openDB().then(async d => { db = d; photos = await new Promise(res => { if (!db) return res([]); try { const q = db.transaction('photos').objectStore('photos').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); } catch(e){ res([]); } }); render(); });
+})();
+</script>
+</body>
+</html>
